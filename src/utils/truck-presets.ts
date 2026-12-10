@@ -1,6 +1,9 @@
 import type { PossibleSettings } from '@/components/types';
 
-/** Costing options that describe the vehicle itself, and so make up a truck. */
+/**
+ * Costing options that describe the vehicle itself, and so make up a truck.
+ * Route preferences such as fuel_weight stay with the route.
+ */
 export const TRUCK_NUMERIC_PARAMS = [
   'length',
   'width',
@@ -9,8 +12,6 @@ export const TRUCK_NUMERIC_PARAMS = [
   'axle_load',
   'axle_count',
   'top_speed',
-  'fuel_weight',
-  'fuel_cost_factor',
 ] as const;
 
 export type TruckNumericParam = (typeof TRUCK_NUMERIC_PARAMS)[number];
@@ -24,8 +25,6 @@ export interface TruckPreset {
   name: string;
   specs: TruckSpecs;
 }
-
-const DEFAULT_FUEL = { fuel_weight: 0, fuel_cost_factor: 90 };
 
 /** Typical EU vehicles; read-only, they can be copied in the configurator. */
 export const BUILT_IN_TRUCKS: readonly TruckPreset[] = [
@@ -41,7 +40,6 @@ export const BUILT_IN_TRUCKS: readonly TruckPreset[] = [
       axle_count: 2,
       top_speed: 130,
       hazmat: false,
-      ...DEFAULT_FUEL,
     },
   },
   {
@@ -56,7 +54,6 @@ export const BUILT_IN_TRUCKS: readonly TruckPreset[] = [
       axle_count: 2,
       top_speed: 90,
       hazmat: false,
-      ...DEFAULT_FUEL,
     },
   },
   {
@@ -71,7 +68,6 @@ export const BUILT_IN_TRUCKS: readonly TruckPreset[] = [
       axle_count: 3,
       top_speed: 90,
       hazmat: false,
-      ...DEFAULT_FUEL,
     },
   },
   {
@@ -86,7 +82,6 @@ export const BUILT_IN_TRUCKS: readonly TruckPreset[] = [
       axle_count: 5,
       top_speed: 90,
       hazmat: false,
-      ...DEFAULT_FUEL,
     },
   },
   {
@@ -101,7 +96,6 @@ export const BUILT_IN_TRUCKS: readonly TruckPreset[] = [
       axle_count: 6,
       top_speed: 90,
       hazmat: false,
-      ...DEFAULT_FUEL,
     },
   },
   {
@@ -116,7 +110,6 @@ export const BUILT_IN_TRUCKS: readonly TruckPreset[] = [
       axle_count: 5,
       top_speed: 80,
       hazmat: true,
-      ...DEFAULT_FUEL,
     },
   },
 ];
@@ -140,3 +133,13 @@ export const settingsMatchTruck = (
 ) =>
   Boolean(settings.hazmat) === specs.hazmat &&
   TRUCK_NUMERIC_PARAMS.every((param) => settings[param] === specs[param]);
+
+export const describeTruck = ({ specs }: TruckPreset) =>
+  [
+    `${specs.weight} t`,
+    `${specs.length} × ${specs.width} × ${specs.height} m`,
+    `${specs.axle_count} axles`,
+    specs.hazmat && 'ADR',
+  ]
+    .filter(Boolean)
+    .join(' · ');

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Truck, Wrench } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -13,22 +13,15 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useCommonStore } from '@/stores/common-store';
-import { useWorkspaceStore } from '@/stores/workspace-store';
+import { useActiveRoute, useWorkspaceStore } from '@/stores/workspace-store';
 import { BUILT_IN_TRUCKS, settingsMatchTruck } from '@/utils/truck-presets';
 import { TruckConfiguratorDialog } from './truck-configurator-dialog';
 import { useApplyTruck } from './use-apply-truck';
 
-/**
- * Settings are not persisted, the chosen truck is: re-apply it once per page
- * load. Not on every mount, since this unmounts with the sidebar and would
- * then undo changes made in the settings panel.
- */
-let restoredTruckOnLoad = false;
-
 export const TruckPicker = () => {
   const settings = useCommonStore((state) => state.settings);
   const customTrucks = useWorkspaceStore((state) => state.customTrucks);
-  const activeTruckId = useWorkspaceStore((state) => state.activeTruckId);
+  const activeTruckId = useActiveRoute()?.truckId;
   const applyTruck = useApplyTruck();
   const [configuratorOpen, setConfiguratorOpen] = useState(false);
 
@@ -38,16 +31,9 @@ export const TruckPicker = () => {
     activeTruck !== undefined &&
     !settingsMatchTruck(settings, activeTruck.specs);
 
-  useEffect(() => {
-    if (restoredTruckOnLoad) return;
-    restoredTruckOnLoad = true;
-    if (activeTruck && isModified) applyTruck(activeTruck);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const handleTruckChange = (truckId: string) => {
     const selectedTruck = allTrucks.find((truck) => truck.id === truckId);
-    if (selectedTruck) applyTruck(selectedTruck);
+    if (selectedTruck) void applyTruck(selectedTruck);
   };
 
   return (

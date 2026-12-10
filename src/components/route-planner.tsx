@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useParams, useNavigate } from '@tanstack/react-router';
 import { ProfilePicker } from './profile-picker';
 import type { Profile } from '@/stores/common-store';
+import { useActiveRouteSync } from '@/hooks/use-active-route-sync';
 import { useDirectionsQuery } from '@/hooks/use-directions-queries';
 import { useIsochronesQuery } from '@/hooks/use-isochrones-queries';
 import { useDirectionsPermalink } from '@/hooks/use-directions-permalink';
@@ -54,6 +55,7 @@ export const RoutePlanner = () => {
   // Lives here rather than in the tab panels, which unmount with the sidebar
   useDirectionsPermalink(activeTab === 'directions');
   useIsochronesPermalink(activeTab === 'isochrones');
+  useActiveRouteSync();
 
   const tabConfig = TAB_CONFIG[activeTab as keyof typeof TAB_CONFIG];
 

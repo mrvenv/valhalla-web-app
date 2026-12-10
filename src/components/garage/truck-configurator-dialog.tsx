@@ -23,7 +23,11 @@ import {
 } from '@/components/ui/select';
 import { profileSettings } from '@/components/settings-panel/settings-options';
 import { useCommonStore } from '@/stores/common-store';
-import { createWorkspaceId, useWorkspaceStore } from '@/stores/workspace-store';
+import {
+  createWorkspaceId,
+  useActiveRoute,
+  useWorkspaceStore,
+} from '@/stores/workspace-store';
 import {
   BUILT_IN_TRUCKS,
   TRUCK_NUMERIC_PARAMS,
@@ -54,15 +58,21 @@ const clampToRange = (param: TruckNumericParam, value: number) => {
 interface TruckConfiguratorDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Truck to start from; defaults to the active route's truck */
+  initialTruckId?: string | null;
+  /** Also put the saved truck on the active route */
+  applyOnSave?: boolean;
 }
 
 export const TruckConfiguratorDialog = ({
   open,
   onOpenChange,
+  initialTruckId,
+  applyOnSave = true,
 }: TruckConfiguratorDialogProps) => {
   const settings = useCommonStore((state) => state.settings);
   const customTrucks = useWorkspaceStore((state) => state.customTrucks);
-  const activeTruckId = useWorkspaceStore((state) => state.activeTruckId);
+  const activeRoute = useActiveRoute();
   const saveTruck = useWorkspaceStore((state) => state.saveTruck);
   const deleteTruck = useWorkspaceStore((state) => state.deleteTruck);
   const applyTruck = useApplyTruck();
@@ -91,7 +101,7 @@ export const TruckConfiguratorDialog = ({
 
   // Start from the truck in use each time the dialog opens
   useEffect(() => {
-    if (open) loadDraft(activeTruckId ?? NEW_TRUCK);
+    if (open) loadDraft(initialTruckId ?? activeRoute?.truckId ?? NEW_TRUCK);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -109,7 +119,7 @@ export const TruckConfiguratorDialog = ({
       specs: draftSpecs,
     };
     saveTruck(savedTruck);
-    applyTruck(savedTruck);
+    if (applyOnSave) void applyTruck(savedTruck);
     onOpenChange(false);
   };
 
@@ -124,8 +134,8 @@ export const TruckConfiguratorDialog = ({
         <DialogHeader>
           <DialogTitle>Truck configurator</DialogTitle>
           <DialogDescription>
-            Saved trucks stay in this browser and can be exported to a file
-            under Saved routes.
+            Trucks are part of the project: they stay in this browser and are
+            included in the project export.
           </DialogDescription>
         </DialogHeader>
 
@@ -235,7 +245,8 @@ export const TruckConfiguratorDialog = ({
             data-testid="save-truck-button"
           >
             <Save />
-            {editsBuiltIn ? 'Save as copy & use' : 'Save & use'}
+            {editsBuiltIn ? 'Save as copy' : 'Save'}
+            {applyOnSave && ' & use'}
           </Button>
         </DialogFooter>
       </DialogContent>
