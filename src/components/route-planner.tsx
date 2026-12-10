@@ -92,7 +92,7 @@ export const RoutePlanner = () => {
       >
         <SheetContent
           side="left"
-          className="w-[400px] sm:max-w-[unset] max-h-screen overflow-y-auto gap-1"
+          className="top-10! h-auto! w-[400px] sm:max-w-[unset] overflow-y-auto gap-1"
         >
           <SheetHeader className="justify-between">
             <TabsList>

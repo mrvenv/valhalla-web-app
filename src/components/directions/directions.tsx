@@ -5,7 +5,6 @@ import { Waypoints } from './waypoints/waypoint-list';
 import { SettingsFooter } from '@/components/settings-footer';
 import { QuickSettings } from '@/components/quick-settings';
 import { ProjectMenu } from '@/components/project/project-menu';
-import { RouteTabs } from '@/components/project/route-tabs';
 
 import type { ParsedDirectionsGeometry } from '@/components/types';
 import { Button } from '@/components/ui/button';
@@ -56,7 +55,6 @@ export const DirectionsControl = () => {
     <>
       <ProjectMenu />
       <div className="flex flex-col gap-3">
-        <RouteTabs />
         <Waypoints />
         <div className="flex justify-between gap-4">
           <Button

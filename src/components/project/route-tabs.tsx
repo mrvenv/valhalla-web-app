@@ -6,7 +6,10 @@ import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { createBlankRoute } from '@/hooks/use-active-route-sync';
 
-/** Open project routes as browser-like tabs; double-click renames. */
+/**
+ * Open project routes as a Chrome-like tab strip across the top of the app
+ * (h-10: the map and both side panels start below it). Double-click renames.
+ */
 export const RouteTabs = () => {
   const routes = useWorkspaceStore((state) => state.routes);
   const openRouteIds = useWorkspaceStore((state) => state.openRouteIds);
@@ -29,7 +32,7 @@ export const RouteTabs = () => {
     <div
       role="tablist"
       aria-label="Open routes"
-      className="flex items-end gap-0.5 overflow-x-auto border-b"
+      className="fixed inset-x-0 top-0 z-50 flex h-10 items-end gap-px overflow-x-auto bg-muted px-2 pt-1.5 border-b"
       data-testid="route-tabs"
     >
       {openRoutes.map((route) => {
@@ -43,10 +46,10 @@ export const RouteTabs = () => {
             onClick={() => openRoute(route.id)}
             onDoubleClick={() => setRenamedRouteId(route.id)}
             className={cn(
-              'group flex max-w-40 min-w-24 shrink-0 cursor-pointer items-center gap-1 rounded-t-md border border-b-0 px-2 py-1 text-sm',
+              'group flex h-full w-56 min-w-28 shrink cursor-pointer items-center gap-2 rounded-t-lg px-3 text-sm',
               isActive
-                ? 'bg-background font-medium -mb-px'
-                : 'bg-muted/60 text-muted-foreground hover:bg-muted'
+                ? 'bg-background font-medium shadow-[0_-1px_3px_rgb(0_0_0/0.08)] -mb-px'
+                : 'text-muted-foreground hover:bg-background/60'
             )}
           >
             {renamedRouteId === route.id ? (
@@ -84,7 +87,7 @@ export const RouteTabs = () => {
       <Button
         variant="ghost"
         size="icon-xs"
-        className="mb-1 ml-1 shrink-0"
+        className="mb-1 ml-1 shrink-0 self-center"
         onClick={createBlankRoute}
         aria-label="New route"
         title="New route"
