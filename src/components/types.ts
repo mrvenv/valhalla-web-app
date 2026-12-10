@@ -81,6 +81,8 @@ export interface PossibleSettings {
   transit_transfer_max_distance: number;
   disable_hierarchy_pruning: boolean;
   use_trails: number;
+  fuel_weight: number;
+  fuel_cost_factor: number;
   denoise: number;
   generalize: number;
   alternates: number;
@@ -174,6 +176,8 @@ export interface Summary {
   time: number;
   length: number;
   cost: number;
+  /** Liters, only returned for costings with a fuel model (truck) */
+  fuel?: number;
 }
 
 export interface IsochronesRequestParams {

@@ -118,5 +118,11 @@ export const filterProfileSettings = (
     filteredSettings.costing.hierarchy_limits = buildHierarchyLimits(settings);
   }
 
+  // The truck fuel model needs the base graph since shortcuts have a flat grade.
+  // Valhalla only turns pruning off by itself when the param is absent, but we always send it.
+  if (Number(filteredSettings.costing.fuel_weight) > 0) {
+    filteredSettings.costing.disable_hierarchy_pruning = true;
+  }
+
   return filteredSettings;
 };

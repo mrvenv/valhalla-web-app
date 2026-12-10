@@ -8,6 +8,7 @@ import {
   Clock,
   Search,
   DollarSign,
+  Fuel,
   Milestone,
   MoveHorizontal,
   Ship,
@@ -119,6 +120,15 @@ export const Summary = ({
       label: 'Route duration',
       value: formatDuration(summary.time),
     },
+    ...(summary.fuel
+      ? [
+          {
+            icon: Fuel,
+            label: 'Estimated fuel',
+            value: `${summary.fuel.toFixed(1)} l`,
+          },
+        ]
+      : []),
     ...(inclineDeclineTotal
       ? [
           {

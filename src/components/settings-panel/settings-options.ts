@@ -851,6 +851,32 @@ const useTruckRoutes = {
   },
 };
 
+const fuelWeight = {
+  name: 'Fuel Weight',
+  param: 'fuel_weight',
+  description:
+    'How much the estimated fuel consumption contributes to the route cost versus travel time. The value is in range between 0 and 1, where 0 only takes time into account (default) and 1 only fuel. Fuel is estimated from truck weight, speed and road grade, so uphill sections and stop-and-go roads become more expensive. Any value above 0 disables hierarchy pruning, which makes routing slower.',
+  unit: 'factor',
+  settings: {
+    min: 0,
+    max: 1,
+    step: 0.1,
+  },
+};
+
+const fuelCostFactor = {
+  name: 'Fuel Cost Factor',
+  param: 'fuel_cost_factor',
+  description:
+    'How many seconds of travel time one liter of fuel is worth. Only used when Fuel Weight is above 0. The default value is 90 seconds per liter.',
+  unit: 'sec/l',
+  settings: {
+    min: 0,
+    max: 1000,
+    step: 5,
+  },
+};
+
 export const denoise = {
   name: 'Denoise',
   description:
@@ -998,6 +1024,8 @@ export const settingsInit = {
   transit_transfer_max_distance: 800,
   disable_hierarchy_pruning: false,
   use_trails: 0,
+  fuel_weight: 0,
+  fuel_cost_factor: 90,
   denoise: 0.1,
   generalize: 0,
   alternates: 2,
@@ -1080,6 +1108,8 @@ export const profileSettings: Record<SettingsProfile, SettingsGroup> = {
       ...serviceSettings,
       ...borderSettings,
       useTruckRoutes,
+      fuelWeight,
+      fuelCostFactor,
     ],
     [hazardousMaterials, shortest, ignoreHierarchies],
     [],

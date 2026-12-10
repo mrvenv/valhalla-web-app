@@ -180,6 +180,34 @@ describe('Summary', () => {
     expect(screen.getByText('Route duration')).toBeInTheDocument();
   });
 
+  it('should display estimated fuel when the server returns it', () => {
+    const summary = createMockSummary({ fuel: 7.46 });
+    render(
+      <Summary
+        summary={summary}
+        title="Route"
+        index={-1}
+        routeCoordinates={mockRouteCoordinates}
+      />
+    );
+
+    expect(screen.getByText('7.5 l')).toBeInTheDocument();
+  });
+
+  it('should not display fuel when the server does not return it', () => {
+    const summary = createMockSummary();
+    render(
+      <Summary
+        summary={summary}
+        title="Route"
+        index={-1}
+        routeCoordinates={mockRouteCoordinates}
+      />
+    );
+
+    expect(screen.queryByText(/ l$/)).not.toBeInTheDocument();
+  });
+
   it('should render show on map switch', () => {
     const summary = createMockSummary();
     render(
