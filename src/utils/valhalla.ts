@@ -146,6 +146,53 @@ export const parseDirectionsGeometry = (data: {
 };
 
 /**
+ * Map matching treats two consecutive points further apart than its
+ * breakage_distance (2 km by default, capped by the server) as a break, and
+ * /trace_route then silently returns only the trip up to the first break. A
+ * route's shape has no points along long straight segments, so it is
+ * densified to stay well below that distance.
+ */
+const MAX_TRACE_POINT_GAP_METERS = 1000;
+
+const EARTH_RADIUS_METERS = 6_371_000;
+
+/** Equirectangular approximation: plenty for gaps of a few kilometers. */
+const approximateDistanceMeters = (
+  fromLat: number,
+  fromLon: number,
+  toLat: number,
+  toLon: number
+) => {
+  const toRadians = Math.PI / 180;
+  const meanLat = ((fromLat + toLat) / 2) * toRadians;
+  const deltaX = (toLon - fromLon) * toRadians * Math.cos(meanLat);
+  const deltaY = (toLat - fromLat) * toRadians;
+  return Math.hypot(deltaX, deltaY) * EARTH_RADIUS_METERS;
+};
+
+export const densifyRouteGeometry = (
+  routeGeometry: number[][],
+  maxGapMeters = MAX_TRACE_POINT_GAP_METERS
+) => {
+  const densified = routeGeometry.slice(0, 1);
+  for (let index = 1; index < routeGeometry.length; index++) {
+    const [fromLat = 0, fromLon = 0] = routeGeometry[index - 1] ?? [];
+    const [toLat = 0, toLon = 0] = routeGeometry[index] ?? [];
+    const gapMeters = approximateDistanceMeters(fromLat, fromLon, toLat, toLon);
+    const segmentCount = Math.ceil(gapMeters / maxGapMeters);
+    for (let step = 1; step < segmentCount; step++) {
+      const fraction = step / segmentCount;
+      densified.push([
+        fromLat + (toLat - fromLat) * fraction,
+        fromLon + (toLon - fromLon) * fraction,
+      ]);
+    }
+    densified.push([toLat, toLon]);
+  }
+  return densified;
+};
+
+/**
  * Map-matches a route computed by another server onto this server's graph,
  * so its fuel is estimated with the same costing as the main route.
  */
@@ -153,7 +200,10 @@ export const buildFuelEstimateRequest = (
   routeGeometry: number[][],
   directionsRequest: { costing: string; costing_options: object }
 ) => ({
-  shape: routeGeometry.map(([lat, lon]) => ({ lat, lon })),
+  shape: densifyRouteGeometry(routeGeometry).map(([lat, lon]) => ({
+    lat,
+    lon,
+  })),
   shape_match: 'map_snap',
   costing: directionsRequest.costing,
   costing_options: directionsRequest.costing_options,

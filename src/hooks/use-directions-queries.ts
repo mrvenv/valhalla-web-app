@@ -82,6 +82,9 @@ async function fetchComparisonRoute(params: URLSearchParams) {
   }
 }
 
+/** A partial match would understate fuel, so it is dropped instead. */
+const MAX_TRACED_LENGTH_DEVIATION = 0.02;
+
 /**
  * The original server has no fuel model, so its route is snapped onto the main
  * server and costed there. Best-effort like the comparison route itself.
@@ -106,6 +109,16 @@ async function fetchComparisonFuel(
       throw new Error(errorData.error || 'Could not estimate fuel');
     }
     const tracedRoute: ValhallaRouteResponse = await response.json();
+    const tracedLength = tracedRoute.trip.summary.length;
+    const originalLength = comparisonRoute.trip.summary.length;
+    if (
+      Math.abs(tracedLength - originalLength) >
+      originalLength * MAX_TRACED_LENGTH_DEVIATION
+    ) {
+      throw new Error(
+        `Only ${tracedLength.toFixed(1)} of ${originalLength.toFixed(1)} km could be matched`
+      );
+    }
     return tracedRoute.trip.summary.fuel;
   } catch (error) {
     toast.warning('Fuel of the original route', {
