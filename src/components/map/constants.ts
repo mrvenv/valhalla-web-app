@@ -1,3 +1,6 @@
+import type { StyleSpecification } from 'maplibre-gl';
+import shortbreadStyleJson from './styles/versatiles-colorful.json';
+
 const centerCoords = import.meta.env.VITE_CENTER_COORDS?.split(',') || [];
 
 export const DEFAULT_CENTER: [number, number] = [
@@ -23,12 +26,27 @@ export const CUSTOM_STYLE_STORAGE_KEY = 'customMapStyle';
 
 const assetPath = (path: string) => `${import.meta.env.BASE_URL}${path}`;
 
+/**
+ * vector.openstreetmap.org sends CORS headers for its sprites only to
+ * whitelisted origins, so the sprite is served from public/ instead. MapLibre
+ * rejects relative sprite URLs, hence the style is bundled and the sprite URL
+ * resolved against the page origin (keeps working under PR-preview bases).
+ */
+const shortbreadStyle = {
+  ...shortbreadStyleJson,
+  sprite: [
+    {
+      id: 'basics',
+      url: new URL(
+        assetPath('styles/sprites/basics/sprites'),
+        window.location.origin
+      ).href,
+    },
+  ],
+} as unknown as StyleSpecification;
+
 export const MAP_STYLES = [
-  {
-    id: 'shortbread',
-    label: 'Shortbread',
-    style: assetPath('styles/versatiles-colorful.json'),
-  },
+  { id: 'shortbread', label: 'Shortbread', style: shortbreadStyle },
   { id: 'carto', label: 'Carto', style: assetPath('styles/carto.json') },
   {
     id: 'alidade-smooth',

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   convertDDToDMS,
   mapStyleSchema,
-  getMapStyleUrl,
+  getMapStyle,
   getInitialMapStyle,
   getCustomStyle,
   formatMapHash,
@@ -235,25 +235,31 @@ describe('mapStyleSchema', () => {
   });
 });
 
-describe('getMapStyleUrl', () => {
-  it('should return correct URL for shortbread style', () => {
-    expect(getMapStyleUrl('shortbread')).toBe(
-      '/styles/versatiles-colorful.json'
-    );
+describe('getMapStyle', () => {
+  it('should return the bundled shortbread style with an absolute sprite URL', () => {
+    expect(getMapStyle('shortbread')).toMatchObject({
+      name: 'versatiles-colorful',
+      sprite: [
+        {
+          id: 'basics',
+          url: `${window.location.origin}/styles/sprites/basics/sprites`,
+        },
+      ],
+    });
   });
 
   it('should return correct URL for carto style', () => {
-    expect(getMapStyleUrl('carto')).toBe('/styles/carto.json');
+    expect(getMapStyle('carto')).toBe('/styles/carto.json');
   });
 
   it('should return correct URL for alidade-smooth style', () => {
-    expect(getMapStyleUrl('alidade-smooth')).toBe(
+    expect(getMapStyle('alidade-smooth')).toBe(
       'https://tiles.stadiamaps.com/styles/alidade_smooth.json'
     );
   });
 
-  it('should return default style URL for custom style', () => {
-    expect(getMapStyleUrl('custom')).toBe('/styles/versatiles-colorful.json');
+  it('should return the default shortbread style for custom style', () => {
+    expect(getMapStyle('custom')).toBe(getMapStyle('shortbread'));
   });
 });
 

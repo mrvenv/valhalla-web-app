@@ -19,7 +19,10 @@ export const mapStyleSchema = z.enum([
   'custom',
 ] as unknown as [string, ...string[]]);
 
-export const getMapStyleUrl = (styleId: MapStyleType): string => {
+/** A style URL, or the bundled style object for shortbread. */
+export const getMapStyle = (
+  styleId: MapStyleType
+): string | maplibregl.StyleSpecification => {
   const found = MAP_STYLES.find((s) => s.id === styleId);
   return found?.style ?? DEFAULT_MAP_STYLE;
 };

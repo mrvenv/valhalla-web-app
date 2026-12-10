@@ -32,7 +32,7 @@ import OSMIcon from '@/images/osm_icon.png';
 import { ToolButton } from './parts/tool-button';
 
 import { MapStyleControl } from './map-style-control';
-import { getInitialMapStyle, getCustomStyle, getMapStyleUrl } from './utils';
+import { getInitialMapStyle, getCustomStyle, getMapStyle } from './utils';
 import {
   CLICK_DELAY_MS,
   DEFAULT_MAP_STYLE_ID,
@@ -157,9 +157,9 @@ export const MapComponent = () => {
 
   const resolvedMapStyle = useMemo(() => {
     if (currentMapStyle === 'custom') {
-      return customStyleData ?? getMapStyleUrl('shortbread');
+      return customStyleData ?? getMapStyle('shortbread');
     }
-    return getMapStyleUrl(currentMapStyle);
+    return getMapStyle(currentMapStyle);
   }, [
     currentMapStyle,
     customStyleData,
