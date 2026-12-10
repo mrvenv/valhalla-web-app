@@ -13,6 +13,7 @@ import {
   showValhallaWarnings,
   getValhallaHeaders,
   buildFuelEstimateRequest,
+  splitRouteAtWaypoints,
 } from '@/utils/valhalla';
 import { getOriginalBaseUrl } from '@/utils/base-url';
 import { forward_geocode, parseGeocodeResponse } from '@/utils/nominatim';
@@ -89,27 +90,49 @@ const MAX_TRACED_LENGTH_DEVIATION = 0.02;
  * The original server has no fuel model, so its route is snapped onto the main
  * server and costed there. Best-effort like the comparison route itself.
  */
+async function traceRoutePart(
+  routePart: number[][],
+  directionsRequest: { costing: string; costing_options: object }
+): Promise<ValhallaRouteResponse> {
+  const response = await fetch(`${getValhallaUrl()}/trace_route`, {
+    method: 'POST',
+    headers: getValhallaHeaders(),
+    body: JSON.stringify(
+      buildFuelEstimateRequest(routePart, directionsRequest)
+    ),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.error || 'Could not estimate fuel');
+  }
+  return response.json();
+}
+
 async function fetchComparisonFuel(
   comparisonRoute: ParsedDirectionsGeometry,
-  directionsRequest: { costing: string; costing_options: object }
+  directionsRequest: {
+    costing: string;
+    costing_options: object;
+    locations: { lat: number; lon: number }[];
+  }
 ): Promise<number | undefined> {
   try {
-    const response = await fetch(`${getValhallaUrl()}/trace_route`, {
-      method: 'POST',
-      headers: getValhallaHeaders(),
-      body: JSON.stringify(
-        buildFuelEstimateRequest(
-          comparisonRoute.decodedGeometry,
-          directionsRequest
-        )
-      ),
-    });
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || 'Could not estimate fuel');
-    }
-    const tracedRoute: ValhallaRouteResponse = await response.json();
-    const tracedLength = tracedRoute.trip.summary.length;
+    const routeParts = splitRouteAtWaypoints(
+      comparisonRoute.decodedGeometry,
+      directionsRequest.locations
+    );
+    const tracedParts = await Promise.all(
+      routeParts.map((routePart) =>
+        traceRoutePart(routePart, directionsRequest)
+      )
+    );
+    const tracedSummaries = tracedParts.map(
+      (tracedPart) => tracedPart.trip.summary
+    );
+    const tracedLength = tracedSummaries.reduce(
+      (totalLength, summary) => totalLength + summary.length,
+      0
+    );
     const originalLength = comparisonRoute.trip.summary.length;
     if (
       Math.abs(tracedLength - originalLength) >
@@ -119,7 +142,13 @@ async function fetchComparisonFuel(
         `Only ${tracedLength.toFixed(1)} of ${originalLength.toFixed(1)} km could be matched`
       );
     }
-    return tracedRoute.trip.summary.fuel;
+    if (tracedSummaries.some((summary) => summary.fuel === undefined)) {
+      return undefined;
+    }
+    return tracedSummaries.reduce(
+      (totalFuel, summary) => totalFuel + (summary.fuel ?? 0),
+      0
+    );
   } catch (error) {
     toast.warning('Fuel of the original route', {
       description: error instanceof Error ? error.message : 'Estimate failed',

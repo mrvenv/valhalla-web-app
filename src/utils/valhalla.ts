@@ -193,6 +193,42 @@ export const densifyRouteGeometry = (
 };
 
 /**
+ * Map matching cannot follow a route that turns back on itself, which happens
+ * at waypoints (e.g. in a dead end), and /trace_route then silently returns
+ * only the trip up to there. The route is therefore split at the shape point
+ * nearest to each intermediate waypoint, so every part is matched on its own.
+ * The search only moves forward, so a route passing a place twice is split
+ * at the right visit.
+ */
+export const splitRouteAtWaypoints = (
+  routeGeometry: number[][],
+  waypoints: { lat: number; lon: number }[]
+) => {
+  const splitIndices: number[] = [];
+  let searchFrom = 0;
+  for (const { lat, lon } of waypoints.slice(1, -1)) {
+    let nearestIndex = searchFrom;
+    let nearestMeters = Infinity;
+    for (let index = searchFrom; index < routeGeometry.length; index++) {
+      const [pointLat = 0, pointLon = 0] = routeGeometry[index] ?? [];
+      const meters = approximateDistanceMeters(lat, lon, pointLat, pointLon);
+      if (meters < nearestMeters) {
+        nearestMeters = meters;
+        nearestIndex = index;
+      }
+    }
+    splitIndices.push(nearestIndex);
+    searchFrom = nearestIndex;
+  }
+
+  const boundaries = [0, ...splitIndices, routeGeometry.length - 1];
+  return boundaries
+    .slice(1)
+    .map((end, part) => routeGeometry.slice(boundaries[part], end + 1))
+    .filter((routePart) => routePart.length > 1);
+};
+
+/**
  * Map-matches a route computed by another server onto this server's graph,
  * so its fuel is estimated with the same costing as the main route.
  */
