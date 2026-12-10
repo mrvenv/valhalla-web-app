@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useRestartableQuery } from '@/hooks/use-restartable-query';
 import { toast } from 'sonner';
 
 import type {
@@ -28,10 +28,12 @@ const getActiveWaypoints = (waypoints: Waypoint[]): ActiveWaypoint[] =>
 
 async function fetchRoute(
   baseUrl: string,
-  params: URLSearchParams
+  params: URLSearchParams,
+  signal: AbortSignal
 ): Promise<ParsedDirectionsGeometry> {
   const response = await fetch(`${baseUrl}/route?${params}`, {
     headers: getValhallaHeaders(baseUrl),
+    signal,
   });
 
   if (!response.ok) {
@@ -68,10 +70,14 @@ async function fetchRoute(
  * The comparison route is best-effort: a failure on the original server is
  * reported but must not hide the route from the main server.
  */
-async function fetchComparisonRoute(params: URLSearchParams) {
+async function fetchComparisonRoute(
+  params: URLSearchParams,
+  signal: AbortSignal
+) {
   try {
-    return await fetchRoute(getOriginalBaseUrl(), params);
+    return await fetchRoute(getOriginalBaseUrl(), params, signal);
   } catch (error) {
+    if (signal.aborted) return null;
     toast.warning('Original Valhalla', {
       description:
         error instanceof Error ? error.message : 'Comparison route failed',
@@ -92,11 +98,13 @@ const MAX_TRACED_LENGTH_DEVIATION = 0.02;
  */
 async function traceRoutePart(
   routePart: number[][],
-  directionsRequest: { costing: string; costing_options: object }
+  directionsRequest: { costing: string; costing_options: object },
+  signal: AbortSignal
 ): Promise<ValhallaRouteResponse> {
   const response = await fetch(`${getValhallaUrl()}/trace_route`, {
     method: 'POST',
     headers: getValhallaHeaders(),
+    signal,
     body: JSON.stringify(
       buildFuelEstimateRequest(routePart, directionsRequest)
     ),
@@ -114,7 +122,8 @@ async function fetchComparisonFuel(
     costing: string;
     costing_options: object;
     locations: { lat: number; lon: number }[];
-  }
+  },
+  signal: AbortSignal
 ): Promise<number | undefined> {
   try {
     const routeParts = splitRouteAtWaypoints(
@@ -123,7 +132,7 @@ async function fetchComparisonFuel(
     );
     const tracedParts = await Promise.all(
       routeParts.map((routePart) =>
-        traceRoutePart(routePart, directionsRequest)
+        traceRoutePart(routePart, directionsRequest, signal)
       )
     );
     const tracedSummaries = tracedParts.map(
@@ -150,6 +159,7 @@ async function fetchComparisonFuel(
       0
     );
   } catch (error) {
+    if (signal.aborted) return undefined;
     toast.warning('Fuel of the original route', {
       description: error instanceof Error ? error.message : 'Estimate failed',
       position: 'bottom-center',
@@ -160,7 +170,7 @@ async function fetchComparisonFuel(
   }
 }
 
-async function fetchDirections() {
+async function fetchDirections(signal: AbortSignal) {
   const waypoints = useDirectionsStore.getState().waypoints;
   const profile = router.state.location.search.profile;
   const {
@@ -190,8 +200,8 @@ async function fetchDirections() {
   });
 
   const [mainRoute, comparisonRoute] = await Promise.all([
-    fetchRoute(getValhallaUrl(), params),
-    compareMode ? fetchComparisonRoute(params) : null,
+    fetchRoute(getValhallaUrl(), params, signal),
+    compareMode ? fetchComparisonRoute(params, signal) : null,
   ]);
 
   if (
@@ -201,14 +211,18 @@ async function fetchDirections() {
   ) {
     comparisonRoute.trip.summary.fuel = await fetchComparisonFuel(
       comparisonRoute,
-      valhallaRequest.json
+      valhallaRequest.json,
+      signal
     );
   }
 
+  signal.throwIfAborted();
   showValhallaWarnings(mainRoute.trip.warnings);
 
   return { mainRoute, comparisonRoute };
 }
+
+const DIRECTIONS_QUERY_KEY = ['directions'];
 
 export function useDirectionsQuery() {
   const showLoading = useCommonStore((state) => state.showLoading);
@@ -218,37 +232,34 @@ export function useDirectionsQuery() {
   );
   const clearRoutes = useDirectionsStore((state) => state.clearRoutes);
 
-  return useQuery({
-    queryKey: ['directions'],
-    queryFn: async () => {
-      showLoading(true);
-      try {
-        const routes = await fetchDirections();
-        if (routes) {
-          receiveRouteResults({
-            data: routes.mainRoute,
-            comparison: routes.comparisonRoute,
-          });
-          zoomTo(routes.mainRoute.decodedGeometry);
-        }
-        return routes;
-      } catch (error) {
-        clearRoutes();
-        if (error instanceof Error) {
-          toast.warning('Error', {
-            description: error.message,
-            position: 'bottom-center',
-            duration: 5000,
-            closeButton: true,
-          });
-        }
-        throw error;
-      } finally {
-        setTimeout(() => showLoading(false), 500);
+  return useRestartableQuery(DIRECTIONS_QUERY_KEY, async ({ signal }) => {
+    showLoading(true);
+    try {
+      const routes = await fetchDirections(signal);
+      if (routes) {
+        receiveRouteResults({
+          data: routes.mainRoute,
+          comparison: routes.comparisonRoute,
+        });
+        zoomTo(routes.mainRoute.decodedGeometry);
       }
-    },
-    enabled: false,
-    retry: false,
+      return routes;
+    } catch (error) {
+      // Superseded by a newer request: leave its results and spinner alone
+      if (signal.aborted) throw error;
+      clearRoutes();
+      if (error instanceof Error) {
+        toast.warning('Error', {
+          description: error.message,
+          position: 'bottom-center',
+          duration: 5000,
+          closeButton: true,
+        });
+      }
+      throw error;
+    } finally {
+      if (!signal.aborted) setTimeout(() => showLoading(false), 500);
+    }
   });
 }
 

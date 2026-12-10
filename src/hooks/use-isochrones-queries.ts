@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useRestartableQuery } from '@/hooks/use-restartable-query';
 import { toast } from 'sonner';
 
 import type {
@@ -23,7 +23,7 @@ import { useCommonStore } from '@/stores/common-store';
 import { useIsochronesStore } from '@/stores/isochrones-store';
 import { router } from '@/routes';
 
-async function fetchIsochrones() {
+async function fetchIsochrones(signal: AbortSignal) {
   const { geocodeResults, maxRange, interval, denoise, generalize } =
     useIsochronesStore.getState();
   const profile = router.state.location.search.profile;
@@ -52,6 +52,7 @@ async function fetchIsochrones() {
 
   const response = await fetch(`${getValhallaUrl()}/isochrone?${params}`, {
     headers: getValhallaHeaders(),
+    signal,
   });
 
   if (!response.ok) {
@@ -72,43 +73,42 @@ async function fetchIsochrones() {
   return data;
 }
 
+const ISOCHRONES_QUERY_KEY = ['isochrones'];
+
 export function useIsochronesQuery() {
   const showLoading = useCommonStore((state) => state.showLoading);
 
-  return useQuery({
-    queryKey: ['isochrones'],
-    queryFn: async () => {
-      showLoading(true);
-      try {
-        const data = await fetchIsochrones();
-        if (data) {
-          useIsochronesStore.setState((state) => {
-            state.results.data = data;
-            state.successful = true;
-          });
-        }
-        return data;
-      } catch (error) {
+  return useRestartableQuery(ISOCHRONES_QUERY_KEY, async ({ signal }) => {
+    showLoading(true);
+    try {
+      const data = await fetchIsochrones(signal);
+      if (data) {
         useIsochronesStore.setState((state) => {
-          state.results.data = null;
-          state.successful = false;
+          state.results.data = data;
+          state.successful = true;
         });
-
-        if (error instanceof Error) {
-          toast.warning('Error', {
-            description: error.message || 'Failed to fetch isochrones',
-            position: 'bottom-center',
-            duration: 5000,
-            closeButton: true,
-          });
-        }
-        throw error;
-      } finally {
-        setTimeout(() => showLoading(false), 500);
       }
-    },
-    enabled: false,
-    retry: false,
+      return data;
+    } catch (error) {
+      // Superseded by a newer request: leave its results and spinner alone
+      if (signal.aborted) throw error;
+      useIsochronesStore.setState((state) => {
+        state.results.data = null;
+        state.successful = false;
+      });
+
+      if (error instanceof Error) {
+        toast.warning('Error', {
+          description: error.message || 'Failed to fetch isochrones',
+          position: 'bottom-center',
+          duration: 5000,
+          closeButton: true,
+        });
+      }
+      throw error;
+    } finally {
+      if (!signal.aborted) setTimeout(() => showLoading(false), 500);
+    }
   });
 }
 
