@@ -31,6 +31,7 @@ import {
   setDirectionsLanguage,
 } from '@/utils/directions-language';
 import { useDirectionsQuery } from '@/hooks/use-directions-queries';
+import { TruckPicker } from '@/components/garage/truck-picker';
 import { useIsochronesQuery } from '@/hooks/use-isochrones-queries';
 import type { PossibleSettings } from '@/components/types';
 
@@ -244,6 +245,7 @@ export const QuickSettings = ({
         className="bg-muted/60 rounded-md px-3 py-2"
       >
         <div className="space-y-1.25">
+          {profile === 'truck' && <TruckPicker />}
           <div className="flex flex-wrap items-center gap-2 py-1">
             <IconEnumButton
               id="use_ferry"

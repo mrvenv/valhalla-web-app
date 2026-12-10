@@ -4,6 +4,7 @@ import { Waypoints } from './waypoints/waypoint-list';
 
 import { SettingsFooter } from '@/components/settings-footer';
 import { QuickSettings } from '@/components/quick-settings';
+import { SavedRoutes } from '@/components/saved-routes/saved-routes';
 
 import type { ParsedDirectionsGeometry } from '@/components/types';
 import { Button } from '@/components/ui/button';
@@ -99,6 +100,7 @@ export const DirectionsControl = () => {
         </Tooltip>
       </div>
       <QuickSettings />
+      <SavedRoutes />
       <SettingsFooter />
       {results.data && (
         <div>

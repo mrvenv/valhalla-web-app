@@ -44,6 +44,8 @@ interface CommonActions {
     value: PossibleSettings[keyof PossibleSettings]
   ) => void;
   resetSettings: (profile: Profile) => void;
+  /** Replaces all settings, e.g. with those of a saved route */
+  loadSettings: (settings: PossibleSettings) => void;
   updateDateTime: (key: 'type' | 'value', value: string | number) => void;
   setMapReady: (ready: boolean) => void;
   setCompareMode: (enabled: boolean) => void;
@@ -124,6 +126,12 @@ export const useCommonStore = create<CommonStore>()(
           },
           undefined,
           'resetSettings'
+        ),
+      loadSettings: (settings) =>
+        set(
+          { settings: { ...settingsInit, ...settings } },
+          undefined,
+          'loadSettings'
         ),
       updateDateTime: (key, value) =>
         set(
