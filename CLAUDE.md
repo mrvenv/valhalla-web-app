@@ -88,7 +88,8 @@ Server-state lives in TanStack Query. The global `QueryClient` (`src/lib/tanstac
 ### Backend integration
 
 - **Valhalla base URL**: `getBaseUrl()` in `src/utils/base-url.ts` reads `localStorage['valhalla_base_url']` first, then falls back to `VITE_VALHALLA_URL`. The settings panel lets users override and `testConnection()` validates by hitting `/status` and checking `available_actions` includes `route` and `isochrone`.
-- **Client ID header**: Valhalla requests to the **default** server send `X-Client-Id: ${VITE_CLIENT_ID}` (via `getValhallaHeaders()` in `src/utils/valhalla.ts`). Requests to any custom server send no custom headers and no `Content-Type`, so they stay CORS-"simple": a bare `valhalla_service` (e.g. `localhost:8002`) answers OPTIONS preflights with 405; production only works because nginx answers them. `src/index.tsx` warns at startup if it's unset or `unknown-web-app`. Production CI sets it to `public-web-app`.
+- **Comparison mode**: a second, "original" (upstream) Valhalla server is configured via `VITE_VALHALLA_ORIGINAL_URL` (`getOriginalBaseUrl()`). Server Settings has presets to make either the new or the original server the main one, plus a "Comparison mode" switch (`compareMode` in `common-store`, persisted in `localStorage['valhalla_compare_mode']`). While it is on, `useDirectionsQuery` sends the same `/route` request to the original server as well (best-effort: failures only toast). The result lands in `directions-store.comparison`, is drawn as a dashed line (`map/parts/comparison-route-line.tsx`), and is diffed against the main route in `directions/comparison-card.tsx`. Isochrones are not compared.
+- **Client ID header**: Valhalla requests to the **default** or **original** server send `X-Client-Id: ${VITE_CLIENT_ID}` (via `getValhallaHeaders()` in `src/utils/valhalla.ts`). Requests to any custom server send no custom headers and no `Content-Type`, so they stay CORS-"simple": a bare `valhalla_service` (e.g. `localhost:8002`) answers OPTIONS preflights with 405; production only works because nginx answers them. `src/index.tsx` warns at startup if it's unset or `unknown-web-app`. Production CI sets it to `public-web-app`.
 - **Nominatim**: `src/utils/nominatim.ts`, base URL from `VITE_NOMINATIM_URL`.
 
 ### Conventions
@@ -104,6 +105,7 @@ All build-time, prefixed `VITE_`. Defined in `.env`, typed in `src/vite-env.d.ts
 | Var                          | Purpose                                                                          |
 | ---------------------------- | -------------------------------------------------------------------------------- |
 | `VITE_VALHALLA_URL`          | Valhalla server base URL (overridable via UI/localStorage)                       |
+| `VITE_VALHALLA_ORIGINAL_URL` | Original Valhalla used as the comparison-mode baseline (default: osm.de)         |
 | `VITE_NOMINATIM_URL`         | Nominatim server for geocoding                                                   |
 | `VITE_TILE_SERVER_URL`       | Raster tile URL template `{z}/{x}/{y}.png`                                       |
 | `VITE_CENTER_COORDS`         | Initial map center `"lat,lng"`                                                   |

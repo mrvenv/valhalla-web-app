@@ -40,6 +40,7 @@ import {
 } from './constants';
 import type { MapStyleType } from './types';
 import { RouteLines } from './parts/route-lines';
+import { ComparisonRouteLine } from './parts/comparison-route-line';
 import { HighlightSegment } from './parts/highlight-segment';
 import { IsochronePolygons } from './parts/isochrone-polygons';
 import { IsochroneLocations } from './parts/isochrone-locations';
@@ -881,6 +882,7 @@ export const MapComponent = () => {
           onCustomStyleLoaded={handleCustomStyleLoaded}
         />
         <RouteLines />
+        <ComparisonRouteLine />
         <HighlightSegment />
         <IsochronePolygons />
         <IsochroneLocations />

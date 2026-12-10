@@ -9,6 +9,7 @@ import type { ParsedDirectionsGeometry } from '@/components/types';
 import { Button } from '@/components/ui/button';
 import { MapPinPlus, MapPinXInside } from 'lucide-react';
 import { RouteCard } from './route-card';
+import { ComparisonCard } from './comparison-card';
 import { useDirectionsStore } from '@/stores/directions-store';
 import { useOptimizedRouteQuery } from '@/hooks/use-optimized-route-query';
 import { Sparkles } from 'lucide-react';
@@ -21,6 +22,7 @@ import {
 export const DirectionsControl = () => {
   const waypoints = useDirectionsStore((state) => state.waypoints);
   const results = useDirectionsStore((state) => state.results);
+  const comparisonRoute = useDirectionsStore((state) => state.comparison.data);
   const addEmptyWaypointToEnd = useDirectionsStore(
     (state) => state.addEmptyWaypointToEnd
   );
@@ -102,6 +104,12 @@ export const DirectionsControl = () => {
         <div>
           <h3 className="font-bold mb-2">Directions</h3>
           <div className="flex flex-col gap-3">
+            {comparisonRoute && (
+              <ComparisonCard
+                newSummary={results.data.trip.summary}
+                originalSummary={comparisonRoute.trip.summary}
+              />
+            )}
             <RouteCard
               data={results.data}
               index={0}

@@ -13,6 +13,7 @@ import {
   showValhallaWarnings,
   getValhallaHeaders,
 } from '@/utils/valhalla';
+import { getOriginalBaseUrl } from '@/utils/base-url';
 import { forward_geocode, parseGeocodeResponse } from '@/utils/nominatim';
 import { filterProfileSettings } from '@/utils/filter-profile-settings';
 import { getDirectionsLanguage } from '@/utils/directions-language';
@@ -23,10 +24,71 @@ import { router } from '@/routes';
 const getActiveWaypoints = (waypoints: Waypoint[]): ActiveWaypoint[] =>
   waypoints.flatMap((wp) => wp.geocodeResults.filter((r) => r.selected));
 
+async function fetchRoute(
+  baseUrl: string,
+  params: URLSearchParams
+): Promise<ParsedDirectionsGeometry> {
+  const response = await fetch(`${baseUrl}/route?${params}`, {
+    headers: getValhallaHeaders(baseUrl),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    let error_msg = errorData.error || 'Could not fetch resource';
+
+    // Append context for route-specific error
+    if (errorData.error_code === 154) {
+      error_msg += ` for route.`;
+    }
+
+    throw new Error(error_msg);
+  }
+
+  const routeResponse: ValhallaRouteResponse = await response.json();
+
+  // Parse geometry for main route
+  (routeResponse as ParsedDirectionsGeometry).decodedGeometry =
+    parseDirectionsGeometry(routeResponse);
+
+  // Parse geometry for alternates
+  routeResponse.alternates?.forEach((alternate, i) => {
+    if (alternate) {
+      (
+        routeResponse.alternates![i] as ParsedDirectionsGeometry
+      ).decodedGeometry = parseDirectionsGeometry(alternate);
+    }
+  });
+
+  return routeResponse as ParsedDirectionsGeometry;
+}
+
+/**
+ * The comparison route is best-effort: a failure on the original server is
+ * reported but must not hide the route from the main server.
+ */
+async function fetchComparisonRoute(params: URLSearchParams) {
+  try {
+    return await fetchRoute(getOriginalBaseUrl(), params);
+  } catch (error) {
+    toast.warning('Original Valhalla', {
+      description:
+        error instanceof Error ? error.message : 'Comparison route failed',
+      position: 'bottom-center',
+      duration: 5000,
+      closeButton: true,
+    });
+    return null;
+  }
+}
+
 async function fetchDirections() {
   const waypoints = useDirectionsStore.getState().waypoints;
   const profile = router.state.location.search.profile;
-  const { dateTime, settings: rawSettings } = useCommonStore.getState();
+  const {
+    dateTime,
+    settings: rawSettings,
+    compareMode,
+  } = useCommonStore.getState();
 
   const activeWaypoints = getActiveWaypoints(waypoints);
   if (activeWaypoints.length < 2) {
@@ -48,39 +110,14 @@ async function fetchDirections() {
     json: JSON.stringify(valhallaRequest.json),
   });
 
-  const response = await fetch(`${getValhallaUrl()}/route?${params}`, {
-    headers: getValhallaHeaders(),
-  });
+  const [mainRoute, comparisonRoute] = await Promise.all([
+    fetchRoute(getValhallaUrl(), params),
+    compareMode ? fetchComparisonRoute(params) : null,
+  ]);
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    let error_msg = errorData.error || 'Could not fetch resource';
+  showValhallaWarnings(mainRoute.trip.warnings);
 
-    // Append context for route-specific error
-    if (errorData.error_code === 154) {
-      error_msg += ` for route.`;
-    }
-
-    throw new Error(error_msg);
-  }
-
-  const data: ValhallaRouteResponse = await response.json();
-
-  // Parse geometry for main route
-  (data as ParsedDirectionsGeometry).decodedGeometry =
-    parseDirectionsGeometry(data);
-
-  // Parse geometry for alternates
-  data.alternates?.forEach((alternate, i) => {
-    if (alternate) {
-      (data.alternates![i] as ParsedDirectionsGeometry).decodedGeometry =
-        parseDirectionsGeometry(alternate);
-    }
-  });
-
-  showValhallaWarnings(data.trip.warnings);
-
-  return data as ParsedDirectionsGeometry;
+  return { mainRoute, comparisonRoute };
 }
 
 export function useDirectionsQuery() {
@@ -96,12 +133,15 @@ export function useDirectionsQuery() {
     queryFn: async () => {
       showLoading(true);
       try {
-        const data = await fetchDirections();
-        if (data) {
-          receiveRouteResults({ data });
-          zoomTo(data.decodedGeometry);
+        const routes = await fetchDirections();
+        if (routes) {
+          receiveRouteResults({
+            data: routes.mainRoute,
+            comparison: routes.comparisonRoute,
+          });
+          zoomTo(routes.mainRoute.decodedGeometry);
         }
-        return data;
+        return routes;
       } catch (error) {
         clearRoutes();
         if (error instanceof Error) {

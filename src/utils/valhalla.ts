@@ -8,19 +8,31 @@ import type {
   Settings,
   ValhallaWarning,
 } from '@/components/types';
-import { getBaseUrl, getDefaultBaseUrl, normalizeBaseUrl } from './base-url';
+import {
+  getBaseUrl,
+  getDefaultBaseUrl,
+  getOriginalBaseUrl,
+  normalizeBaseUrl,
+} from './base-url';
 
 export const getValhallaUrl = () => getBaseUrl();
 
 /**
- * X-Client-Id is only meant for the default (public) server. A custom header
- * forces a CORS preflight, which a bare valhalla_service answers with 405, so
- * requests to any other server (e.g. localhost) are kept preflight-free.
+ * X-Client-Id is only meant for the configured servers (the default one and the
+ * original one used for comparison). A custom header forces a CORS preflight,
+ * which a bare valhalla_service answers with 405, so requests to any other
+ * server (e.g. localhost) are kept preflight-free.
  */
-export const getValhallaHeaders = (): Record<string, string> =>
-  normalizeBaseUrl(getBaseUrl()) === normalizeBaseUrl(getDefaultBaseUrl())
+export const getValhallaHeaders = (
+  baseUrl: string = getBaseUrl()
+): Record<string, string> => {
+  const knownServers = [getDefaultBaseUrl(), getOriginalBaseUrl()].map(
+    normalizeBaseUrl
+  );
+  return knownServers.includes(normalizeBaseUrl(baseUrl))
     ? { 'X-Client-Id': import.meta.env.VITE_CLIENT_ID ?? 'unknown-web-app' }
     : {};
+};
 
 export const buildLocateRequest = (
   latLng: { lat: number; lng: number },

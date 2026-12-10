@@ -30,6 +30,8 @@ interface CommonState {
   settings: PossibleSettings;
   dateTime: { type: number; value: string };
   mapReady: boolean;
+  /** Also route against the original Valhalla server and show both results */
+  compareMode: boolean;
 }
 
 interface CommonActions {
@@ -44,9 +46,16 @@ interface CommonActions {
   resetSettings: (profile: Profile) => void;
   updateDateTime: (key: 'type' | 'value', value: string | number) => void;
   setMapReady: (ready: boolean) => void;
+  setCompareMode: (enabled: boolean) => void;
 }
 
 type CommonStore = CommonState & CommonActions;
+
+const COMPARE_MODE_STORAGE_KEY = 'valhalla_compare_mode';
+
+const loadCompareMode = () =>
+  typeof window !== 'undefined' &&
+  localStorage.getItem(COMPARE_MODE_STORAGE_KEY) === 'true';
 
 // Open the left panel by default on non-mobile viewports (Tailwind md breakpoint).
 const DEFAULT_PANEL_OPEN =
@@ -65,10 +74,16 @@ export const useCommonStore = create<CommonStore>()(
         value: new Date().toISOString().slice(0, 16),
       },
       mapReady: false,
+      compareMode: loadCompareMode(),
 
       showLoading: (loading) => set({ loading }),
       zoomTo: (coordinates) => set({ coordinates }),
       setMapReady: (ready) => set({ mapReady: ready }),
+      setCompareMode: (enabled) => {
+        if (enabled) localStorage.setItem(COMPARE_MODE_STORAGE_KEY, 'true');
+        else localStorage.removeItem(COMPARE_MODE_STORAGE_KEY);
+        set({ compareMode: enabled }, undefined, 'setCompareMode');
+      },
       toggleSettings: () =>
         set(
           (state) => {

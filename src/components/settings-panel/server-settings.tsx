@@ -2,16 +2,21 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useParams } from '@tanstack/react-router';
+import { Switch } from '@/components/ui/switch';
+import { useCommonStore } from '@/stores/common-store';
+import { useDirectionsQuery } from '@/hooks/use-directions-queries';
 import {
   getBaseUrl,
   setBaseUrl,
   getDefaultBaseUrl,
+  getOriginalBaseUrl,
   validateBaseUrl,
   normalizeBaseUrl,
   testConnection,
 } from '@/utils/base-url';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
-import { Server, RotateCcw, Loader2 } from 'lucide-react';
+import { Server, RotateCcw, Loader2, History } from 'lucide-react';
 import {
   Field,
   FieldLabel,
@@ -22,6 +27,14 @@ import {
 export const ServerSettings = () => {
   const [baseUrl, setBaseUrlState] = useState<string>(() => getBaseUrl());
   const [isOpen, setIsOpen] = useState(false);
+  const compareMode = useCommonStore((state) => state.compareMode);
+  const setCompareMode = useCommonStore((state) => state.setCompareMode);
+  const { activeTab } = useParams({ from: '/$activeTab' });
+  const { refetch: refetchDirections } = useDirectionsQuery();
+
+  const refreshDirections = () => {
+    if (activeTab === 'directions') refetchDirections();
+  };
 
   const connectionMutation = useMutation({
     mutationFn: testConnection,
@@ -80,12 +93,20 @@ export const ServerSettings = () => {
     connectionMutation.mutate(trimmedUrl);
   };
 
-  const handleResetBaseUrl = () => {
-    const defaultUrl = getDefaultBaseUrl();
-    setBaseUrlState(defaultUrl);
-    setBaseUrl(defaultUrl);
+  const selectServer = (url: string) => {
+    setBaseUrlState(url);
+    setBaseUrl(url);
     connectionMutation.reset();
+    refreshDirections();
   };
+
+  const handleCompareModeChange = (enabled: boolean) => {
+    setCompareMode(enabled);
+    refreshDirections();
+  };
+
+  const isOriginalSelected =
+    normalizeBaseUrl(baseUrl) === normalizeBaseUrl(getOriginalBaseUrl());
 
   return (
     <CollapsibleSection
@@ -126,19 +147,45 @@ export const ServerSettings = () => {
           </div>
           <FieldError>{errorMessage}</FieldError>
         </Field>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleResetBaseUrl}
-          disabled={
-            connectionMutation.isPending ||
-            normalizeBaseUrl(baseUrl) === getDefaultBaseUrl()
-          }
-          className="w-full"
-        >
-          <RotateCcw className="size-3.5" />
-          Reset Base URL
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => selectServer(getDefaultBaseUrl())}
+            disabled={
+              connectionMutation.isPending ||
+              normalizeBaseUrl(baseUrl) === getDefaultBaseUrl()
+            }
+          >
+            <RotateCcw className="size-3.5" />
+            New Valhalla
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => selectServer(getOriginalBaseUrl())}
+            disabled={connectionMutation.isPending || isOriginalSelected}
+          >
+            <History className="size-3.5" />
+            Original Valhalla
+          </Button>
+        </div>
+        <Field>
+          <div className="flex items-center justify-between gap-3">
+            <FieldLabel htmlFor="compare-mode-toggle">
+              Comparison mode
+            </FieldLabel>
+            <Switch
+              id="compare-mode-toggle"
+              checked={compareMode}
+              onCheckedChange={handleCompareModeChange}
+            />
+          </div>
+          <FieldDescription>
+            Also route with the original Valhalla ({getOriginalBaseUrl()}) and
+            show both routes side by side
+          </FieldDescription>
+        </Field>
       </div>
     </CollapsibleSection>
   );

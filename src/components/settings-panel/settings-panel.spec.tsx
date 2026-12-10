@@ -28,6 +28,7 @@ const mockResetSettings = vi.fn();
 const mockToggleSettings = vi.fn();
 const mockRefetchDirections = vi.fn();
 const mockRefetchIsochrones = vi.fn();
+const mockSetCompareMode = vi.fn();
 
 const mockUseParams = vi.fn(() => ({ activeTab: 'directions' }));
 const mockUseSearch = vi.fn(() => ({ profile: 'bicycle' }));
@@ -76,6 +77,8 @@ vi.mock('@/stores/common-store', () => ({
       updateSettings: mockUpdateSettings,
       resetSettings: mockResetSettings,
       toggleSettings: mockToggleSettings,
+      compareMode: false,
+      setCompareMode: mockSetCompareMode,
     };
     return selector(state);
   }),
@@ -264,14 +267,14 @@ describe('SettingsPanel', () => {
       ).toBeInTheDocument();
     });
 
-    it('should render Reset Base URL button when expanded', async () => {
+    it('should render New Valhalla button when expanded', async () => {
       const user = userEvent.setup();
       renderWithQueryClient(<SettingsPanel />);
 
       await user.click(screen.getByText('Server Settings'));
 
       expect(
-        screen.getByRole('button', { name: /Reset Base URL/i })
+        screen.getByRole('button', { name: /New Valhalla/i })
       ).toBeInTheDocument();
     });
 
@@ -387,7 +390,7 @@ describe('SettingsPanel', () => {
       });
     });
 
-    it('should reset base URL to default when Reset Base URL is clicked', async () => {
+    it('should reset base URL to default when New Valhalla is clicked', async () => {
       const user = userEvent.setup();
       const customUrl = 'https://custom.valhalla.com';
       localStorage.setItem(BASE_URL_STORAGE_KEY, customUrl);
@@ -396,26 +399,26 @@ describe('SettingsPanel', () => {
       await user.click(screen.getByText('Server Settings'));
 
       const resetButton = screen.getByRole('button', {
-        name: /Reset Base URL/i,
+        name: /New Valhalla/i,
       });
       await user.click(resetButton);
 
       expect(localStorage.getItem(BASE_URL_STORAGE_KEY)).toBeNull();
     });
 
-    it('should disable Reset Base URL button when URL equals default', async () => {
+    it('should disable New Valhalla button when URL equals default', async () => {
       const user = userEvent.setup();
       renderWithQueryClient(<SettingsPanel />);
 
       await user.click(screen.getByText('Server Settings'));
 
       const resetButton = screen.getByRole('button', {
-        name: /Reset Base URL/i,
+        name: /New Valhalla/i,
       });
       expect(resetButton).toBeDisabled();
     });
 
-    it('should enable Reset Base URL button when URL differs from default', async () => {
+    it('should enable New Valhalla button when URL differs from default', async () => {
       const user = userEvent.setup();
       const customUrl = 'https://custom.valhalla.com';
       localStorage.setItem(BASE_URL_STORAGE_KEY, customUrl);
@@ -424,9 +427,22 @@ describe('SettingsPanel', () => {
       await user.click(screen.getByText('Server Settings'));
 
       const resetButton = screen.getByRole('button', {
-        name: /Reset Base URL/i,
+        name: /New Valhalla/i,
       });
       expect(resetButton).toBeEnabled();
+    });
+
+    it('should toggle comparison mode and refetch directions', async () => {
+      const user = userEvent.setup();
+      renderWithQueryClient(<SettingsPanel />);
+
+      await user.click(screen.getByText('Server Settings'));
+      await user.click(
+        screen.getByRole('switch', { name: /Comparison mode/i })
+      );
+
+      expect(mockSetCompareMode).toHaveBeenCalledWith(true);
+      expect(mockRefetchDirections).toHaveBeenCalled();
     });
 
     it('should not re-send request on blur when input is in error state and value unchanged', async () => {
@@ -491,7 +507,7 @@ describe('SettingsPanel', () => {
       });
 
       const resetButton = screen.getByRole('button', {
-        name: /Reset Base URL/i,
+        name: /New Valhalla/i,
       });
       await user.click(resetButton);
 

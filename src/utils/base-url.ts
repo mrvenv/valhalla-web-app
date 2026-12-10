@@ -5,6 +5,11 @@ const BASE_URL_STORAGE_KEY = 'valhalla_base_url';
 const DEFAULT_BASE_URL =
   import.meta.env.VITE_VALHALLA_URL || 'https://valhalla1.openstreetmap.de';
 
+/** Upstream (unmodified) Valhalla, used as the baseline in comparison mode. */
+const ORIGINAL_BASE_URL =
+  import.meta.env.VITE_VALHALLA_ORIGINAL_URL ||
+  'https://valhalla1.openstreetmap.de';
+
 const baseUrlSchema = z
   .string()
   .trim()
@@ -52,6 +57,10 @@ export function setBaseUrl(url: string): void {
 
 export function getDefaultBaseUrl(): string {
   return DEFAULT_BASE_URL;
+}
+
+export function getOriginalBaseUrl(): string {
+  return ORIGINAL_BASE_URL;
 }
 
 export interface UrlValidationResult {

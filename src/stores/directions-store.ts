@@ -28,6 +28,12 @@ interface RouteResult {
   show: Record<string, boolean>;
 }
 
+/** Main route computed by the original Valhalla server (comparison mode) */
+interface ComparisonResult {
+  data: ParsedDirectionsGeometry | null;
+  show: boolean;
+}
+
 interface LatLng {
   lng: number;
   lat: number;
@@ -62,6 +68,7 @@ export interface DirectionsState {
   zoomObj: ZoomObj;
   selectedAddresses: string | (Waypoint | null)[];
   results: RouteResult;
+  comparison: ComparisonResult;
   isOptimized: boolean;
   activeRouteIndex: number;
 }
@@ -69,7 +76,11 @@ export interface DirectionsState {
 interface DirectionsActions {
   toggleShowOnMap: (params: { show: boolean; idx: number }) => void;
   clearRoutes: () => void;
-  receiveRouteResults: (params: { data: ParsedDirectionsGeometry }) => void;
+  receiveRouteResults: (params: {
+    data: ParsedDirectionsGeometry;
+    comparison?: ParsedDirectionsGeometry | null;
+  }) => void;
+  toggleShowComparison: (show: boolean) => void;
   receiveGeocodeResults: (params: {
     index: number;
     addresses: ActiveWaypoint[];
@@ -107,6 +118,7 @@ export const useDirectionsStore = create<DirectionsStore>()(
       zoomObj: { index: -1, timeNow: -1 },
       selectedAddresses: '',
       results: { data: null, show: { '0': true } },
+      comparison: { data: null, show: true },
       isOptimized: false,
       activeRouteIndex: 0,
 
@@ -124,13 +136,14 @@ export const useDirectionsStore = create<DirectionsStore>()(
           (state) => {
             state.successful = false;
             state.results.data = null;
+            state.comparison.data = null;
             state.activeRouteIndex = 0;
           },
           undefined,
           'clearRoutes'
         ),
 
-      receiveRouteResults: ({ data }) =>
+      receiveRouteResults: ({ data, comparison = null }) =>
         set(
           (state) => {
             const show: Record<string, boolean> = { '0': true };
@@ -138,10 +151,20 @@ export const useDirectionsStore = create<DirectionsStore>()(
 
             state.successful = true;
             state.results = { data, show };
+            state.comparison.data = comparison;
             state.activeRouteIndex = 0;
           },
           undefined,
           'receiveRouteResults'
+        ),
+
+      toggleShowComparison: (show) =>
+        set(
+          (state) => {
+            state.comparison.show = show;
+          },
+          undefined,
+          'toggleShowComparison'
         ),
 
       receiveGeocodeResults: ({ index, addresses }) =>
@@ -265,6 +288,7 @@ export const useDirectionsStore = create<DirectionsStore>()(
             if (!hasActiveRoute(state.waypoints)) {
               state.successful = false;
               state.results.data = null;
+              state.comparison.data = null;
             }
           },
           undefined,
