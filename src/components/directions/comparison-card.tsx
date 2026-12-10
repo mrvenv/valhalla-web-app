@@ -124,6 +124,12 @@ export const ComparisonCard = ({
           ))}
         </tbody>
       </table>
+      {originalSummary.fuel !== undefined && (
+        <p className="text-xs text-muted-foreground">
+          Original fuel: its route matched onto the new server and costed with
+          the same truck options.
+        </p>
+      )}
     </div>
   );
 };

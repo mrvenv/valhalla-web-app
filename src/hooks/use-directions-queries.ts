@@ -12,6 +12,7 @@ import {
   parseDirectionsGeometry,
   showValhallaWarnings,
   getValhallaHeaders,
+  buildFuelEstimateRequest,
 } from '@/utils/valhalla';
 import { getOriginalBaseUrl } from '@/utils/base-url';
 import { forward_geocode, parseGeocodeResponse } from '@/utils/nominatim';
@@ -81,6 +82,42 @@ async function fetchComparisonRoute(params: URLSearchParams) {
   }
 }
 
+/**
+ * The original server has no fuel model, so its route is snapped onto the main
+ * server and costed there. Best-effort like the comparison route itself.
+ */
+async function fetchComparisonFuel(
+  comparisonRoute: ParsedDirectionsGeometry,
+  directionsRequest: { costing: string; costing_options: object }
+): Promise<number | undefined> {
+  try {
+    const response = await fetch(`${getValhallaUrl()}/trace_route`, {
+      method: 'POST',
+      headers: getValhallaHeaders(),
+      body: JSON.stringify(
+        buildFuelEstimateRequest(
+          comparisonRoute.decodedGeometry,
+          directionsRequest
+        )
+      ),
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || 'Could not estimate fuel');
+    }
+    const tracedRoute: ValhallaRouteResponse = await response.json();
+    return tracedRoute.trip.summary.fuel;
+  } catch (error) {
+    toast.warning('Fuel of the original route', {
+      description: error instanceof Error ? error.message : 'Estimate failed',
+      position: 'bottom-center',
+      duration: 5000,
+      closeButton: true,
+    });
+    return undefined;
+  }
+}
+
 async function fetchDirections() {
   const waypoints = useDirectionsStore.getState().waypoints;
   const profile = router.state.location.search.profile;
@@ -114,6 +151,17 @@ async function fetchDirections() {
     fetchRoute(getValhallaUrl(), params),
     compareMode ? fetchComparisonRoute(params) : null,
   ]);
+
+  if (
+    comparisonRoute &&
+    mainRoute.trip.summary.fuel !== undefined &&
+    comparisonRoute.trip.summary.fuel === undefined
+  ) {
+    comparisonRoute.trip.summary.fuel = await fetchComparisonFuel(
+      comparisonRoute,
+      valhallaRequest.json
+    );
+  }
 
   showValhallaWarnings(mainRoute.trip.warnings);
 

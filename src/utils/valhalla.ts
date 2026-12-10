@@ -145,6 +145,22 @@ export const parseDirectionsGeometry = (data: {
   return coordinates;
 };
 
+/**
+ * Map-matches a route computed by another server onto this server's graph,
+ * so its fuel is estimated with the same costing as the main route.
+ */
+export const buildFuelEstimateRequest = (
+  routeGeometry: number[][],
+  directionsRequest: { costing: string; costing_options: object }
+) => ({
+  shape: routeGeometry.map(([lat, lon]) => ({ lat, lon })),
+  shape_match: 'map_snap',
+  costing: directionsRequest.costing,
+  costing_options: directionsRequest.costing_options,
+  units: 'kilometers',
+  directions_type: 'none',
+});
+
 export const buildIsochronesRequest = ({
   profile,
   center,
